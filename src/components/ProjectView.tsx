@@ -3,8 +3,15 @@
 import { useEffect, useState } from "react";
 import type { Project } from "@/lib/types";
 import { STATUS_LABEL, statusClass } from "@/lib/status";
+import TikTokPublish from "./TikTokPublish";
 
-export default function ProjectView({ initial }: { initial: Project }) {
+export default function ProjectView({
+  initial,
+  accounts,
+}: {
+  initial: Project;
+  accounts: { open_id: string; display_name: string }[];
+}) {
   const [p, setP] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -103,18 +110,7 @@ export default function ProjectView({ initial }: { initial: Project }) {
           </div>
         )}
 
-        {p.status === "done" && (
-          <>
-            <h2 style={{ marginTop: 24 }}>Đăng lên TikTok</h2>
-            <ol className="muted">
-              <li>Tải MP4 về điện thoại và đăng từ app TikTok.</li>
-              <li>Bật nhãn <b>Nội dung do AI tạo</b> trong Cài đặt khác.</li>
-              <li>Bấm <b>Thêm liên kết</b>, chọn <b>Sản phẩm</b> từ Showcase để gắn link affiliate.</li>
-              <li>Bật <b>Tiết lộ nội dung</b> (nội dung thương mại), rồi dán caption.</li>
-            </ol>
-            <p className="hint">Xem kỹ video trước khi đăng: video AI có thể vẽ sai chi tiết sản phẩm.</p>
-          </>
-        )}
+        {p.status === "done" && <TikTokPublish projectId={p.id} accounts={accounts} />}
       </div>
     </div>
   );

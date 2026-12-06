@@ -5,7 +5,7 @@ import type { Project, ProjectStatus, VideoScript } from "./types";
 
 let db: Database.Database | null = null;
 
-function getDb(): Database.Database {
+export function getDb(): Database.Database {
   if (db) return db;
   ensureDir(config.dataDir);
   db = new Database(paths.db());
@@ -27,6 +27,27 @@ function getDb(): Database.Database {
       output TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status, created_at);
+    CREATE TABLE IF NOT EXISTS tiktok_accounts (
+      open_id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL DEFAULT '',
+      avatar_url TEXT NOT NULL DEFAULT '',
+      scope TEXT NOT NULL DEFAULT '',
+      access_token TEXT NOT NULL,
+      refresh_token TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      refresh_expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tiktok_uploads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id TEXT NOT NULL,
+      open_id TEXT NOT NULL,
+      publish_id TEXT,
+      status TEXT NOT NULL,
+      error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_uploads_project ON tiktok_uploads(project_id, created_at);
   `);
   return db;
 }
@@ -126,4 +147,35 @@ export function requeueStale(): number {
     )
     .run();
   return res.changes;
+}
+
+export interface TikTokUpload {
+  id: number;
+  project_id: string;
+  open_id: string;
+  publish_id: string | null;
+  status: string;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function createUpload(projectId: string, openId: string): number {
+  const t = now();
+  const r = getDb()
+    .prepare("INSERT INTO tiktok_uploads (project_id, open_id, status, created_at, updated_at) VALUES (?, ?, 'UPLOADING', ?, ?)")
+    .run(projectId, openId, t, t);
+  return Number(r.lastInsertRowid);
+}
+
+export function updateUpload(id: number, patch: { publish_id?: string; status?: string; error?: string | null }): void {
+  const sets = ["updated_at = @updated_at"];
+  for (const k of Object.keys(patch)) sets.push(`${k} = @${k}`);
+  getDb().prepare(`UPDATE tiktok_uploads SET ${sets.join(", ")} WHERE id = @id`).run({ id, updated_at: now(), ...patch });
+}
+
+export function listUploads(projectId: string): TikTokUpload[] {
+  return getDb()
+    .prepare("SELECT * FROM tiktok_uploads WHERE project_id = ? ORDER BY created_at DESC")
+    .all(projectId) as TikTokUpload[];
 }
