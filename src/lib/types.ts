@@ -42,6 +42,11 @@ export interface Project {
   variant: number;
   qc: QcReport | null;
   cost: CostReport | null;
+  /** product: video bán hàng có kịch bản + giọng; prompt: một clip từ một dòng prompt. */
+  kind: "product" | "prompt";
+  character_id: string | null;
+  /** Thời lượng clip cho video từ prompt (0 = theo cài đặt). */
+  seconds: number;
 }
 
 export interface QcCheck {

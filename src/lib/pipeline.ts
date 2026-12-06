@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { config, ensureDir, paths } from "./config";
 import { composeVideo, type SceneMedia } from "./compose";
-import { getProject, updateProject } from "./db";
+import { getCharacter, getProject, updateProject } from "./db";
+import { ffmpeg } from "./ffmpeg";
 import { pickMusic } from "./music";
 import { buildVisualPrompt } from "./presets";
 import { claudeCostUsd, generateScript } from "./providers/script";
@@ -27,10 +28,64 @@ export function clipKey(parts: string[]): string {
   return h.toString(36);
 }
 
+/** Video từ một dòng prompt: một clip AI, chuẩn hoá về 9:16, kiểm chất lượng. */
+async function runPromptJob(projectId: string): Promise<void> {
+  const project = getProject(projectId)!;
+  const dir = paths.project(projectId);
+  const work = ensureDir(path.join(dir, "work"));
+  let cost = project.cost;
+  try {
+    const character = project.character_id ? getCharacter(project.character_id) : null;
+    const imagePath = character
+      ? path.join(paths.characters(), character.image)
+      : project.images[0]
+        ? path.join(dir, project.images[0])
+        : null;
+    const basePrompt = character
+      ? `${project.prompt}. The main person is ${character.name}${character.description ? ` (${character.description})` : ""}, keep the same face, hair and body as in the reference photo`
+      : project.prompt;
+    const prompt = buildVisualPrompt(basePrompt, project.style, project.camera, false);
+    const seconds = project.seconds || config.clipSeconds;
+    const video = getVideoProvider();
+    const clipPath = path.join(work, `clip_${clipKey([video.name, prompt, imagePath ?? "", String(seconds)])}.mp4`);
+    if (!fs.existsSync(clipPath)) {
+      updateProject(projectId, { status: "generating_clips", progress: `Đang tạo video (${video.name})` });
+      const tmp = `${clipPath}.part.mp4`;
+      await video.generateClip({ imagePath, prompt, seconds, outPath: tmp });
+      fs.renameSync(tmp, clipPath);
+      if (video.name === "fal") cost = addCost(cost, { video: seconds * config.falPricePerSecond });
+    }
+    updateProject(projectId, { status: "composing", progress: "Đang chuẩn hoá video 9:16", cost });
+    const outName = "final.mp4";
+    const outPath = path.join(dir, outName);
+    await ffmpeg([
+      "-i", clipPath,
+      "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+      "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,format=yuv420p",
+      "-map", "0:v", "-map", "1:a", "-shortest",
+      "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "96k",
+      "-movflags", "+faststart",
+      outPath,
+    ]);
+    let qc = null;
+    try {
+      qc = evaluate(await measure(outPath), { expectVoice: false, minSeconds: 3 });
+    } catch {
+      qc = null;
+    }
+    updateProject(projectId, { status: "done", progress: `Hoàn tất, dài ${seconds} giây`, output: outName, error: null, qc });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    updateProject(projectId, { status: "failed", error: message.slice(0, 2000), progress: "Lỗi", cost });
+    throw err;
+  }
+}
+
 /** Chạy toàn bộ luồng cho một dự án: kịch bản -> clip -> giọng đọc -> ghép video -> kiểm chất lượng. */
 export async function runPipeline(projectId: string): Promise<void> {
   const project = getProject(projectId);
   if (!project) throw new Error(`Không tìm thấy dự án ${projectId}`);
+  if (project.kind === "prompt") return runPromptJob(projectId);
   const dir = paths.project(projectId);
   const work = ensureDir(path.join(dir, "work"));
   const imagePaths = project.images.map((f) => path.join(dir, f));

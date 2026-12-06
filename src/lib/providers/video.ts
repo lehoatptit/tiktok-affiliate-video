@@ -5,7 +5,8 @@ import { config } from "../config";
 import { ffmpeg } from "../ffmpeg";
 
 export interface ClipRequest {
-  imagePath: string;
+  /** Ảnh khung đầu; null = tạo video chỉ từ chữ. */
+  imagePath: string | null;
   prompt: string;
   seconds: number;
   outPath: string;
@@ -19,8 +20,24 @@ export interface VideoProvider {
 /** Dựng clip từ ảnh tĩnh bằng hiệu ứng zoom chậm (Ken Burns). Miễn phí, không cần API. */
 export const slideshowProvider: VideoProvider = {
   name: "slideshow",
-  async generateClip({ imagePath, seconds, outPath }) {
+  async generateClip({ imagePath, prompt, seconds, outPath }) {
     const fps = 30;
+    if (!imagePath) {
+      // Không có ảnh: tạo thẻ chữ nền chuyển màu để chạy thử luồng chữ -> video.
+      const text = prompt.replace(/[\\:'%]/g, " ").slice(0, 90);
+      const wrapped = text.replace(/(.{1,28})(\s|$)/g, "$1\n").trim();
+      const txt = `${outPath}.txt`;
+      fs.writeFileSync(txt, wrapped);
+      await ffmpeg([
+        "-f", "lavfi", "-i", `gradients=s=1080x1920:d=${seconds}:speed=0.02:c0=0x1e1b4b:c1=0x7c3aed:c2=0xdb2777:n=3`,
+        "-vf", `drawtext=textfile='${txt}':fontcolor=white:fontsize=64:line_spacing=18:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.35:boxborderw=40,format=yuv420p`,
+        "-t", String(seconds), "-r", String(fps),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-an",
+        outPath,
+      ]);
+      fs.rmSync(txt, { force: true });
+      return outPath;
+    }
     const frames = Math.round(seconds * fps);
     await ffmpeg([
       "-loop", "1", "-i", imagePath,
@@ -49,17 +66,20 @@ export const falProvider: VideoProvider = {
   async generateClip({ imagePath, prompt, seconds, outPath }) {
     if (!config.falKey) throw new Error("Thiếu FAL_KEY để tạo video bằng fal.ai");
     fal.config({ credentials: config.falKey });
-    const bytes = fs.readFileSync(imagePath);
-    const imageUrl = await fal.storage.upload(new Blob([bytes]));
-    const result = await fal.subscribe(config.falVideoModel, {
-      input: {
-        image_url: imageUrl,
-        prompt,
-        duration: String(Math.round(seconds)),
-        generate_audio: false,
-      },
-      logs: false,
-    });
+    const duration = String(Math.round(seconds));
+    let result;
+    if (imagePath) {
+      const imageUrl = await fal.storage.upload(new Blob([fs.readFileSync(imagePath)]));
+      result = await fal.subscribe(config.falVideoModel, {
+        input: { image_url: imageUrl, prompt, duration, generate_audio: false },
+        logs: false,
+      });
+    } else {
+      result = await fal.subscribe(config.falTextVideoModel, {
+        input: { prompt, duration, aspect_ratio: "9:16", generate_audio: false },
+        logs: false,
+      });
+    }
     const url = (result.data as { video?: { url?: string } })?.video?.url;
     if (!url) throw new Error(`fal.ai không trả về video: ${JSON.stringify(result.data).slice(0, 300)}`);
     const res = await fetch(url);

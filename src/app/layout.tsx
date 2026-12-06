@@ -1,24 +1,43 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Sidebar from "@/components/Sidebar";
+import { config } from "@/lib/config";
+import { getStats } from "@/lib/db";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tạo video affiliate TikTok",
-  description: "Tạo video ngắn từ ảnh sản phẩm và prompt",
+  title: "AFF Studio",
+  description: "Tạo video affiliate TikTok hàng loạt bằng AI",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const path = (await headers()).get("x-pathname") ?? "";
+  // Trang công khai (chính sách, điều khoản) không cần menu.
+  const bare = path === "/privacy" || path === "/terms";
+  let running = 0;
+  if (!bare) {
+    try {
+      running = getStats().running;
+    } catch {
+      running = 0;
+    }
+  }
   return (
     <html lang="vi">
       <body>
-        <header className="topbar">
-          <a href="/" className="brand">Video Affiliate</a>
-          <nav className="nav">
-            <a href="/">Video</a>
-            <a href="/products">Sản phẩm</a>
-            <a href="/tiktok">TikTok</a>
-          </nav>
-        </header>
-        <main className="container">{children}</main>
+        {bare ? (
+          <main className="container" style={{ maxWidth: 820, margin: "0 auto" }}>{children}</main>
+        ) : (
+          <div className="app">
+            <Sidebar
+              running={running}
+              mode={{ video: config.videoProvider, voice: config.ttsProvider, ai: Boolean(config.anthropicKey) }}
+            />
+            <div className="main">{children}</div>
+          </div>
+        )}
       </body>
     </html>
   );
