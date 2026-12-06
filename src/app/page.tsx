@@ -1,14 +1,29 @@
-import NewProjectForm from "@/components/NewProjectForm";
+import NewProjectForm, { type FormDefaults } from "@/components/NewProjectForm";
 import { listProjects } from "@/lib/db";
+import { getProduct } from "@/lib/products";
 import { STATUS_LABEL, statusClass } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const { product: productId } = await searchParams;
   const projects = listProjects();
+  const defaults: FormDefaults = {};
+  const product = productId ? getProduct(Number(productId)) : null;
+  if (product) {
+    defaults.product_name = product.name;
+    defaults.product_info = [
+      product.category && `Danh mục: ${product.category}`,
+      product.price && `Giá: ${Math.round(product.price).toLocaleString("vi-VN")}đ`,
+      product.notes,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    defaults.prompt = product.ai_angles[0] ?? "";
+  }
   return (
     <div className="grid">
-      <NewProjectForm />
+      <NewProjectForm key={productId ?? "new"} defaults={defaults} />
       <section className="card">
         <h2>Video đã tạo</h2>
         {projects.length === 0 ? (

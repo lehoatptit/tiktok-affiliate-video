@@ -14,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <a href="/" className="brand">Video Affiliate</a>
           <nav className="nav">
             <a href="/">Video</a>
+            <a href="/products">Sản phẩm</a>
             <a href="/tiktok">TikTok</a>
           </nav>
         </header>

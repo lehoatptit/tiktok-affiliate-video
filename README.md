@@ -74,6 +74,18 @@ và là cách duy nhất gắn được link sản phẩm (API không hỗ trợ
 Trước khi app được TikTok duyệt, hãy dùng chế độ Sandbox của TikTok và thêm tài khoản của bạn làm người thử; app chưa duyệt bị giới hạn số người dùng.
 TikTok giới hạn 5 video nháp đang chờ trong 24 giờ cho mỗi tài khoản. Token được mã hoá bằng `APP_SECRET` trước khi lưu.
 
+## Chọn sản phẩm (trang Sản phẩm)
+
+1. Xuất danh sách sản phẩm từ Affiliate Center trong app TikTok hoặc công cụ dữ liệu TikTok Shop ra CSV.
+2. Nhập CSV ở trang **Sản phẩm**. Nhận tên cột tiếng Việt hoặc tiếng Anh: Tên sản phẩm, Danh mục, Giá,
+   Hoa hồng (%), Bán 7 ngày, Bán 30 ngày, Đánh giá, Link, Ghi chú. Chỉ cột tên là bắt buộc.
+3. Web tính **điểm số liệu** ngay: hoa hồng mỗi đơn, lượt bán, đà tăng 7 ngày, mức giá, đánh giá.
+4. Bấm **AI phân tích** để Claude chấm thêm: hợp làm video dựng từ ảnh không, rủi ro chính sách, góc làm video.
+5. Bấm **Tạo video** ở sản phẩm muốn làm: form tạo video được điền sẵn, chỉ cần thêm ảnh.
+
+Web không tự thu thập dữ liệu từ TikTok, vì việc đó vi phạm điều khoản của TikTok.
+TikTok Shop Affiliate API có thể nối vào sau nếu tài khoản của bạn được cấp quyền.
+
 ## Chi phí tham khảo
 
 Mỗi video 3-5 cảnh. Phần tốn nhất là clip AI, tính theo giây video (xem giá trên fal.ai).
