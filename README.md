@@ -43,21 +43,28 @@ npm run worker         # chạy ở terminal thứ hai
 
 ## Triển khai lên VPS (Docker)
 
-Cần VPS Ubuntu có Docker, tối thiểu 2 vCPU và 4 GB RAM.
+Tên miền: **https://tiktok.tramsacgan.com**. Cần VPS Ubuntu có Docker, tối thiểu 2 vCPU và 4 GB RAM.
+
+1. Ở nơi quản lý DNS của `tramsacgan.com`, tạo bản ghi **A** tên `tiktok` trỏ về IP của VPS.
+2. Mở cổng 80 và 443 trên tường lửa VPS (Caddy dùng để xin chứng chỉ HTTPS tự động).
+3. Trên VPS:
 
 ```bash
 git clone https://github.com/lehoatptit/tiktok-affiliate-video.git
 cd tiktok-affiliate-video
 cp .env.example .env
-nano .env               # bắt buộc đặt APP_PASSWORD, điền các key
-mkdir -p data/music     # chép nhạc nền vào đây
+nano .env               # đặt APP_PASSWORD, APP_SECRET và các key
+mkdir -p data/music     # chép nhạc nền có bản quyền vào đây
 docker compose up -d --build
 ```
 
-Web chạy ở cổng 3000, có đăng nhập bằng `APP_USER` / `APP_PASSWORD`.
-Nên đặt Nginx hoặc Caddy phía trước để có HTTPS cho tên miền.
+Sau vài phút, mở https://tiktok.tramsacgan.com và đăng nhập bằng `APP_USER` / `APP_PASSWORD`.
+Caddy tự xin và gia hạn chứng chỉ HTTPS. Web và worker không mở cổng ra ngoài, chỉ Caddy nhận kết nối.
+
+Tạo `APP_SECRET` ngẫu nhiên bằng lệnh `openssl rand -hex 32`. Đừng đổi giá trị này sau khi đã kết nối TikTok.
 
 Dữ liệu (SQLite, ảnh, video) nằm trong `data/`; sao lưu thư mục này là đủ.
+Cập nhật code: `git pull && docker compose up -d --build`.
 
 ## Kết nối TikTok (gửi video nháp)
 
@@ -67,7 +74,11 @@ và là cách duy nhất gắn được link sản phẩm (API không hỗ trợ
 
 1. Vào [developers.tiktok.com](https://developers.tiktok.com), tạo app loại Web.
 2. Thêm sản phẩm **Login Kit** và **Content Posting API**; scope `user.info.basic`, `video.upload`.
-3. Khai báo Redirect URI: `https://<tên-miền>/api/tiktok/callback` (bắt buộc HTTPS).
+3. Khai báo:
+   - Redirect URI: `https://tiktok.tramsacgan.com/api/tiktok/callback`
+   - Terms of Service URL: `https://tiktok.tramsacgan.com/terms`
+   - Privacy Policy URL: `https://tiktok.tramsacgan.com/privacy`
+   - Web/Desktop URL: `https://tiktok.tramsacgan.com` (TikTok có thể yêu cầu xác minh tên miền)
 4. Điền `PUBLIC_URL`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `APP_SECRET` vào `.env`, khởi động lại.
 5. Mở trang **TikTok** trên web, bấm **Kết nối tài khoản TikTok**.
 
