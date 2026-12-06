@@ -5,6 +5,10 @@ RUN apt-get update \
 WORKDIR /app
 
 FROM base AS build
+# better-sqlite3 cần trình biên dịch khi không có bản dựng sẵn cho phiên bản Node này.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
