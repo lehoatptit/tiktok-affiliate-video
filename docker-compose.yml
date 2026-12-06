@@ -6,8 +6,8 @@ services:
       DATA_DIR: /data
     volumes:
       - ./data:/data
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     restart: unless-stopped
 
   worker:
@@ -19,3 +19,21 @@ services:
       - ./data:/data
     command: ["npx", "tsx", "src/worker.ts"]
     restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

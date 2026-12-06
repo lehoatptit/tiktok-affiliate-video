@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function NewProjectForm() {
+export interface FormDefaults {
+  product_name?: string;
+  product_info?: string;
+  prompt?: string;
+}
+
+export default function NewProjectForm({ defaults = {} }: { defaults?: FormDefaults }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,17 +35,18 @@ export default function NewProjectForm() {
       <h2>Tạo video mới</h2>
 
       <label htmlFor="product_name">Tên sản phẩm *</label>
-      <input id="product_name" name="product_name" type="text" required placeholder="Bình giữ nhiệt inox 500ml" />
+      <input id="product_name" name="product_name" type="text" required placeholder="Bình giữ nhiệt inox 500ml" defaultValue={defaults.product_name} />
 
       <label htmlFor="product_info">Thông tin sản phẩm</label>
       <textarea
         id="product_info"
         name="product_info"
+        defaultValue={defaults.product_info}
         placeholder="Chất liệu, kích thước, công dụng chính... AI chỉ nói những gì có ở đây và trong ảnh."
       />
 
       <label htmlFor="prompt">Prompt / phong cách video</label>
-      <textarea id="prompt" name="prompt" placeholder="VD: review vui vẻ cho dân văn phòng, nhấn mạnh giữ nóng lâu" />
+      <textarea id="prompt" name="prompt" placeholder="VD: review vui vẻ cho dân văn phòng, nhấn mạnh giữ nóng lâu" defaultValue={defaults.prompt} />
 
       <label htmlFor="images">Ảnh sản phẩm * (1-9 ảnh, JPG/PNG/WebP)</label>
       <input
