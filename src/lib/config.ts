@@ -22,6 +22,12 @@ export const config = {
   ttsSpeed: Number(env("TTS_SPEED", "1.0")) || 1,
   musicVolume: Number(env("MUSIC_VOLUME", "0.12")) || 0.12,
   subtitleFont: env("SUBTITLE_FONT", "Noto Sans"),
+  workerConcurrency: Math.min(8, Math.max(1, Number(env("WORKER_CONCURRENCY", "2")) || 2)),
+  // Giá dùng để ước tính chi phí (USD). Claude Opus 5.5: 4 USD / 20 USD mỗi triệu token vào / ra.
+  claudePriceIn: Number(env("CLAUDE_PRICE_IN_PER_MTOK", "4")) || 0,
+  claudePriceOut: Number(env("CLAUDE_PRICE_OUT_PER_MTOK", "20")) || 0,
+  falPricePerSecond: Number(env("FAL_PRICE_PER_SECOND", "0")) || 0,
+  ttsPricePerMChar: Number(env("TTS_PRICE_PER_MCHAR", "0")) || 0,
 };
 
 export const paths = {

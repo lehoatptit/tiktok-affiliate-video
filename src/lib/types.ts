@@ -36,4 +36,29 @@ export interface Project {
   error: string | null;
   script: VideoScript | null;
   output: string | null;
+  style: string;
+  camera: string;
+  batch_id: string | null;
+  variant: number;
+  qc: QcReport | null;
+  cost: CostReport | null;
+}
+
+export interface QcCheck {
+  name: string;
+  level: "pass" | "warn" | "fail";
+  detail: string;
+}
+
+export interface QcReport {
+  level: "pass" | "warn" | "fail";
+  checks: QcCheck[];
+}
+
+/** Chi phí ước tính (USD), cộng dồn qua các lần tạo lại. */
+export interface CostReport {
+  claude: number;
+  video: number;
+  tts: number;
+  total: number;
 }

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import type { Project } from "@/lib/types";
 import { STATUS_LABEL, statusClass } from "@/lib/status";
 import TikTokPublish from "./TikTokPublish";
+import EditPanel from "./EditPanel";
+import { CostLine, QcPanel } from "./QcPanel";
 
 export default function ProjectView({
   initial,
@@ -68,6 +70,12 @@ export default function ProjectView({
           <span className="muted">{p.progress}</span>
         </p>
         {p.error && <p className="error">{p.error}</p>}
+        <CostLine cost={p.cost} />
+        {p.batch_id && (
+          <p className="muted">
+            Phiên bản {p.variant} trong <a href={`/batches/${p.batch_id}`}>loạt video A/B</a>
+          </p>
+        )}
 
         <div className="thumbs">
           {p.images.map((img) => (
@@ -110,6 +118,8 @@ export default function ProjectView({
           </div>
         )}
 
+        {p.status === "done" && <QcPanel qc={p.qc} />}
+        {!running && p.script && <EditPanel key={p.updated_at} project={p} onChange={setP} />}
         {p.status === "done" && <TikTokPublish projectId={p.id} accounts={accounts} />}
       </div>
     </div>

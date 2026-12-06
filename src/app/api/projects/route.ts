@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { ensureDir, paths } from "@/lib/config";
 import { createProject, listProjects } from "@/lib/db";
+import { CAMERAS, STYLES } from "@/lib/presets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,15 +32,36 @@ export async function POST(req: Request) {
     if (f.size > MAX_BYTES) return NextResponse.json({ error: `Ảnh ${f.name} lớn hơn 10 MB` }, { status: 400 });
   }
 
-  const id = crypto.randomUUID();
-  const dir = ensureDir(paths.project(id));
-  const names: string[] = [];
-  for (let i = 0; i < files.length; i++) {
-    const name = `image_${i}${EXT[files[i].type]}`;
-    fs.writeFileSync(path.join(dir, name), Buffer.from(await files[i].arrayBuffer()));
-    names.push(name);
+  const style = String(form.get("style") ?? "");
+  const camera = String(form.get("camera") ?? "");
+  if (!STYLES.some((p) => p.id === style) || !CAMERAS.some((p) => p.id === camera)) {
+    return NextResponse.json({ error: "Phong cách hoặc chuyển động không hợp lệ" }, { status: 400 });
   }
+  const variants = Math.min(5, Math.max(1, Number(form.get("variants") ?? 1) || 1));
+  const buffers = await Promise.all(files.map(async (f) => Buffer.from(await f.arrayBuffer())));
+  const names = files.map((f, i) => `image_${i}${EXT[f.type]}`);
+  const batchId = variants > 1 ? crypto.randomUUID() : null;
 
-  const project = createProject({ id, product_name: productName, product_info: productInfo, prompt, images: names });
+  const created = [];
+  for (let v = 1; v <= variants; v++) {
+    const id = crypto.randomUUID();
+    const dir = ensureDir(paths.project(id));
+    names.forEach((name, i) => fs.writeFileSync(path.join(dir, name), buffers[i]));
+    created.push(
+      createProject({
+        id,
+        product_name: productName,
+        product_info: productInfo,
+        prompt,
+        images: names,
+        style,
+        camera,
+        batch_id: batchId,
+        variant: batchId ? v : 0,
+      }),
+    );
+  }
+  if (batchId) return NextResponse.json({ batch_id: batchId, projects: created }, { status: 201 });
+  const project = created[0];
   return NextResponse.json(project, { status: 201 });
 }

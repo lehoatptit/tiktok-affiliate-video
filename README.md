@@ -85,6 +85,16 @@ và là cách duy nhất gắn được link sản phẩm (API không hỗ trợ
 Trước khi app được TikTok duyệt, hãy dùng chế độ Sandbox của TikTok và thêm tài khoản của bạn làm người thử; app chưa duyệt bị giới hạn số người dùng.
 TikTok giới hạn 5 video nháp đang chờ trong 24 giờ cho mỗi tài khoản. Token được mã hoá bằng `APP_SECRET` trước khi lưu.
 
+## Tạo hàng loạt, sửa video, kiểm chất lượng
+
+- **Phong cách và máy quay**: chọn trong form (studio, đời thường, UGC, sang trọng...; tiến vào, xoay quanh, cận cảnh...).
+- **Nhiều phiên bản**: chọn 2-5 phiên bản để có nhiều video cùng sản phẩm với hook và góc khác nhau (thử A/B).
+  Trang loạt video cho tải ZIP gồm tất cả MP4 và file caption. `WORKER_CONCURRENCY` quyết định số video chạy song song.
+- **Sửa bằng câu lệnh**: gõ "hook mạnh hơn", "rút ngắn còn 15 giây"... Claude viết lại kịch bản; chỉ những cảnh
+  đổi hình ảnh mới tạo lại clip, cảnh giữ nguyên dùng lại. Có thể sửa tay từng cảnh.
+- **Kiểm chất lượng tự động** sau mỗi video: thời lượng, âm lượng, khung đen, đứng hình (Đạt / Cảnh báo / Không đạt).
+- **Chi phí ước tính** mỗi video, theo giá đặt trong `.env`.
+
 ## Chọn sản phẩm (trang Sản phẩm)
 
 1. Xuất danh sách sản phẩm từ Affiliate Center trong app TikTok hoặc công cụ dữ liệu TikTok Shop ra CSV.
