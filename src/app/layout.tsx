@@ -12,6 +12,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <a href="/" className="brand">Video Affiliate</a>
+          <nav className="nav">
+            <a href="/">Video</a>
+            <a href="/tiktok">TikTok</a>
+          </nav>
         </header>
         <main className="container">{children}</main>
       </body>

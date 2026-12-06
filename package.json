@@ -8,7 +8,7 @@
     "start": "next start",
     "worker": "tsx src/worker.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts src/lib/*.test.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

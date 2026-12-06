@@ -59,6 +59,21 @@ Nên đặt Nginx hoặc Caddy phía trước để có HTTPS cho tên miền.
 
 Dữ liệu (SQLite, ảnh, video) nằm trong `data/`; sao lưu thư mục này là đủ.
 
+## Kết nối TikTok (gửi video nháp)
+
+Web gửi video vào **hộp thư TikTok** của bạn (chế độ Upload của Content Posting API), bạn mở app,
+gắn sản phẩm từ Showcase và bấm đăng. Cách này không cần TikTok duyệt app để đăng công khai,
+và là cách duy nhất gắn được link sản phẩm (API không hỗ trợ gắn link).
+
+1. Vào [developers.tiktok.com](https://developers.tiktok.com), tạo app loại Web.
+2. Thêm sản phẩm **Login Kit** và **Content Posting API**; scope `user.info.basic`, `video.upload`.
+3. Khai báo Redirect URI: `https://<tên-miền>/api/tiktok/callback` (bắt buộc HTTPS).
+4. Điền `PUBLIC_URL`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `APP_SECRET` vào `.env`, khởi động lại.
+5. Mở trang **TikTok** trên web, bấm **Kết nối tài khoản TikTok**.
+
+Trước khi app được TikTok duyệt, hãy dùng chế độ Sandbox của TikTok và thêm tài khoản của bạn làm người thử; app chưa duyệt bị giới hạn số người dùng.
+TikTok giới hạn 5 video nháp đang chờ trong 24 giờ cho mỗi tài khoản. Token được mã hoá bằng `APP_SECRET` trước khi lưu.
+
 ## Chi phí tham khảo
 
 Mỗi video 3-5 cảnh. Phần tốn nhất là clip AI, tính theo giây video (xem giá trên fal.ai).
