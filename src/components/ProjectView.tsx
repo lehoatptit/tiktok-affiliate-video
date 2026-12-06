@@ -64,7 +64,7 @@ export default function ProjectView({
       </div>
 
       <div className="card">
-        <h1 style={{ fontSize: 22 }}>{p.product_name}</h1>
+        <h2 style={{ fontSize: 20 }}>{p.product_name}</h2>
         <p>
           <span className={`badge ${statusClass(p.status)}`}>{STATUS_LABEL[p.status]}</span>{" "}
           <span className="muted">{p.progress}</span>
@@ -75,6 +75,13 @@ export default function ProjectView({
           <p className="muted">
             Phiên bản {p.variant} trong <a href={`/batches/${p.batch_id}`}>loạt video A/B</a>
           </p>
+        )}
+
+        {p.kind === "prompt" && (
+          <>
+            <h3 style={{ marginTop: 16 }}>Prompt</h3>
+            <div className="copybox">{p.prompt}</div>
+          </>
         )}
 
         <div className="thumbs">
@@ -114,7 +121,9 @@ export default function ProjectView({
         {!running && (
           <div className="row">
             <button className="secondary" disabled={busy} onClick={() => retry(false)}>Tạo lại video</button>
-            <button className="secondary" disabled={busy} onClick={() => retry(true)}>Viết lại kịch bản</button>
+            {p.kind !== "prompt" && (
+              <button className="secondary" disabled={busy} onClick={() => retry(true)}>Viết lại kịch bản</button>
+            )}
           </div>
         )}
 

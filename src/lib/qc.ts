@@ -46,14 +46,22 @@ export async function measure(file: string): Promise<QcMetrics> {
 }
 
 /** Đánh giá theo ngưỡng phù hợp video TikTok bán hàng. */
-export function evaluate(m: QcMetrics, opts: { expectVoice: boolean }): QcReport {
+export function evaluate(m: QcMetrics, opts: { expectVoice: boolean; minSeconds?: number }): QcReport {
   const checks: QcCheck[] = [];
   const d = m.duration;
-  checks.push({
-    name: "Thời lượng",
-    level: d < 6 || d > 90 ? "fail" : d < 10 || d > 60 ? "warn" : "pass",
-    detail: `${d.toFixed(1)} giây (nên 10-60 giây)`,
-  });
+  if (opts.minSeconds !== undefined) {
+    checks.push({
+      name: "Thời lượng",
+      level: d < opts.minSeconds - 0.5 ? "fail" : "pass",
+      detail: `${d.toFixed(1)} giây`,
+    });
+  } else {
+    checks.push({
+      name: "Thời lượng",
+      level: d < 6 || d > 90 ? "fail" : d < 10 || d > 60 ? "warn" : "pass",
+      detail: `${d.toFixed(1)} giây (nên 10-60 giây)`,
+    });
+  }
   if (opts.expectVoice) {
     const mv = m.meanVolume;
     checks.push({

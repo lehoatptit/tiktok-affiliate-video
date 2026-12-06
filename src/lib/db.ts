@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
-import { config, ensureDir, paths } from "./config";
+import { config, ensureDir, paths, registerSettingsSource } from "./config";
+import { readSetting } from "./settings";
 import type { CostReport, Project, ProjectStatus, QcReport, VideoScript } from "./types";
 
 let db: Database.Database | null = null;
@@ -50,6 +51,7 @@ export function getDb(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_uploads_project ON tiktok_uploads(project_id, created_at);
   `);
   migrate(db);
+  registerSettingsSource(readSetting);
   return db;
 }
 
@@ -63,9 +65,19 @@ function migrate(d: Database.Database): void {
     ["variant", "INTEGER NOT NULL DEFAULT 0"],
     ["qc", "TEXT"],
     ["cost", "TEXT"],
+    ["kind", "TEXT NOT NULL DEFAULT 'product'"],
+    ["character_id", "TEXT"],
+    ["seconds", "INTEGER NOT NULL DEFAULT 0"],
   ];
   for (const [name, def] of add) if (!cols.has(name)) d.exec(`ALTER TABLE projects ADD COLUMN ${name} ${def}`);
   d.exec("CREATE INDEX IF NOT EXISTS idx_projects_batch ON projects(batch_id)");
+  d.exec(`CREATE TABLE IF NOT EXISTS characters (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    image TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`);
 }
 
 type Row = Omit<Project, "images" | "script" | "qc" | "cost"> & {
@@ -98,13 +110,16 @@ export function createProject(input: {
   camera?: string;
   batch_id?: string | null;
   variant?: number;
+  kind?: "product" | "prompt";
+  character_id?: string | null;
+  seconds?: number;
 }): Project {
   const id = input.id ?? crypto.randomUUID();
   const t = now();
   getDb()
     .prepare(
-      `INSERT INTO projects (id, created_at, updated_at, product_name, product_info, prompt, images, status, script, style, camera, batch_id, variant)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
+      `INSERT INTO projects (id, created_at, updated_at, product_name, product_info, prompt, images, status, script, style, camera, batch_id, variant, kind, character_id, seconds)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -119,6 +134,9 @@ export function createProject(input: {
       input.camera ?? "",
       input.batch_id ?? null,
       input.variant ?? 0,
+      input.kind ?? "product",
+      input.character_id ?? null,
+      input.seconds ?? 0,
     );
   return getProject(id)!;
 }
@@ -218,4 +236,68 @@ export function listBatch(batchId: string): Project[] {
     .prepare("SELECT * FROM projects WHERE batch_id = ? ORDER BY variant")
     .all(batchId) as Row[];
   return rows.map(fromRow);
+}
+
+export function deleteProjectRow(id: string): void {
+  getDb().prepare("DELETE FROM projects WHERE id = ?").run(id);
+  getDb().prepare("DELETE FROM tiktok_uploads WHERE project_id = ?").run(id);
+}
+
+export interface Stats {
+  total: number;
+  done: number;
+  running: number;
+  failed: number;
+  today: number;
+  costMonth: number;
+  qcFail: number;
+}
+
+export function getStats(): Stats {
+  const d = getDb();
+  const one = (sql: string, ...args: unknown[]) => (d.prepare(sql).get(...args) as { n: number | null }).n ?? 0;
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  return {
+    total: one("SELECT COUNT(*) n FROM projects"),
+    done: one("SELECT COUNT(*) n FROM projects WHERE status = 'done'"),
+    running: one("SELECT COUNT(*) n FROM projects WHERE status NOT IN ('done', 'failed')"),
+    failed: one("SELECT COUNT(*) n FROM projects WHERE status = 'failed'"),
+    today: one("SELECT COUNT(*) n FROM projects WHERE created_at >= ?", dayStart.toISOString()),
+    costMonth: one(
+      "SELECT SUM(CAST(json_extract(cost, '$.total') AS REAL)) n FROM projects WHERE created_at >= ? AND cost IS NOT NULL",
+      monthStart.toISOString(),
+    ),
+    qcFail: one("SELECT COUNT(*) n FROM projects WHERE json_extract(qc, '$.level') = 'fail'"),
+  };
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  created_at: string;
+}
+
+export function createCharacter(c: Omit<Character, "created_at">): Character {
+  getDb()
+    .prepare("INSERT INTO characters (id, name, description, image, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(c.id, c.name, c.description, c.image, now());
+  return getCharacter(c.id)!;
+}
+
+export function listCharacters(): Character[] {
+  return getDb().prepare("SELECT * FROM characters ORDER BY name").all() as Character[];
+}
+
+export function getCharacter(id: string): Character | null {
+  return (getDb().prepare("SELECT * FROM characters WHERE id = ?").get(id) as Character | undefined) ?? null;
+}
+
+export function deleteCharacterRow(id: string): void {
+  getDb().prepare("DELETE FROM characters WHERE id = ?").run(id);
 }

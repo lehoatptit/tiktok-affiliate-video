@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { Project } from "@/lib/types";
-import { STATUS_LABEL, statusClass } from "@/lib/status";
-import { QcBadge, formatUsd } from "./QcPanel";
+import { formatUsd } from "./QcPanel";
+import VideoCard from "./VideoCard";
 
 export default function BatchView({ batchId, initial }: { batchId: string; initial: Project[] }) {
   const [items, setItems] = useState(initial);
@@ -24,7 +24,8 @@ export default function BatchView({ batchId, initial }: { batchId: string; initi
   return (
     <>
       <div className="card">
-        <h1 style={{ fontSize: 22 }}>{items[0]?.product_name}: {items.length} phiên bản</h1>
+        <h2>{items[0]?.kind === "prompt" ? `${items.length} video từ prompt` : `${items[0]?.product_name}: ${items.length} phiên bản`}</h2>
+        <div className="progress" style={{ marginBottom: 8, width: "100%" }}><i style={{ width: `${(done / items.length) * 100}%`, animation: "none" }} /></div>
         <p className="muted">
           Xong {done}/{items.length}
           {total > 0 && <> · Chi phí ước tính {formatUsd(total)}</>}
@@ -39,20 +40,9 @@ export default function BatchView({ batchId, initial }: { batchId: string; initi
         <p className="hint">Đăng các phiên bản cách nhau vài giờ, xem video nào giữ chân người xem tốt nhất rồi làm thêm theo hướng đó.</p>
       </div>
 
-      <div className="batch-grid">
+      <div className="vgrid" style={{ marginTop: 18 }}>
         {items.map((p) => (
-          <a key={p.id} href={`/projects/${p.id}`} className="card batch-item">
-            {p.status === "done" && p.output ? (
-              <video src={`/api/projects/${p.id}/files/${p.output}?v=${encodeURIComponent(p.updated_at)}`} muted playsInline preload="metadata" />
-            ) : (
-              <div className="placeholder">{p.progress || STATUS_LABEL[p.status]}</div>
-            )}
-            <div style={{ marginTop: 8 }}>
-              <b>Phiên bản {p.variant}</b> <span className={`badge ${statusClass(p.status)}`}>{STATUS_LABEL[p.status]}</span>{" "}
-              <QcBadge qc={p.qc} />
-            </div>
-            {p.script && <div className="muted" style={{ marginTop: 4 }}>{p.script.hook}</div>}
-          </a>
+          <VideoCard key={p.id} p={p} />
         ))}
       </div>
     </>

@@ -93,7 +93,7 @@ export default function ProductBoard({ products }: { products: Product[] }) {
               {busy === "analyze" ? "AI đang phân tích..." : "AI phân tích sản phẩm mới"}
             </button>
           </div>
-          {message && <p style={{ color: "#0a6b35" }}>{message}</p>}
+          {message && <p style={{ color: "#6ee7a0" }}>{message}</p>}
           {error && <p className="error">{error}</p>}
         </div>
       </div>
@@ -143,7 +143,7 @@ export default function ProductBoard({ products }: { products: Product[] }) {
                       {p.ai_risks.length > 0 && <div className="error">Rủi ro: {p.ai_risks.join("; ")}</div>}
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      <a className="button" href={`/?product=${p.id}`}>Tạo video</a>{" "}
+                      <a className="button" href={`/create?product=${p.id}`}>Tạo video</a>{" "}
                       <button className="secondary" onClick={() => remove(p.id)}>Xoá</button>
                     </td>
                   </tr>

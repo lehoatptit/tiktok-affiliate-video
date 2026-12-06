@@ -36,8 +36,13 @@ export function presetPrompt(list: Preset[], id: string): string {
 }
 
 /** Ghép prompt cảnh với phong cách và chuyển động máy quay đã chọn. */
-export function buildVisualPrompt(scenePrompt: string, style: string, camera: string): string {
-  return [scenePrompt, presetPrompt(STYLES, style), presetPrompt(CAMERAS, camera), "keep the product exactly as in the reference image"]
+export function buildVisualPrompt(scenePrompt: string, style: string, camera: string, keepProduct = true): string {
+  return [
+    scenePrompt,
+    presetPrompt(STYLES, style),
+    presetPrompt(CAMERAS, camera),
+    keepProduct ? "keep the product exactly as in the reference image" : "",
+  ]
     .filter(Boolean)
     .join(", ");
 }

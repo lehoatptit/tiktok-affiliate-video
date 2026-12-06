@@ -13,8 +13,9 @@ const MAX_IMAGES = 9;
 const MAX_BYTES = 10 * 1024 * 1024;
 const EXT: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
 
-export async function GET() {
-  return NextResponse.json(listProjects());
+export async function GET(req: Request) {
+  const limit = Math.min(500, Math.max(1, Number(new URL(req.url).searchParams.get("limit")) || 50));
+  return NextResponse.json(listProjects(limit));
 }
 
 export async function POST(req: Request) {

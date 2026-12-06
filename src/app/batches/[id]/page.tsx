@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import BatchView from "@/components/BatchView";
+import PageHeader from "@/components/PageHeader";
 import { listBatch } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +11,12 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   if (!items.length) notFound();
   return (
     <>
-      <p><a href="/">&larr; Danh sách video</a></p>
-      <BatchView batchId={id} initial={items} />
+      <PageHeader title="Loạt video" sub={`${items.length} video, chạy song song`}>
+        <a className="button secondary" href="/library">&larr; Thư viện</a>
+      </PageHeader>
+      <div className="container">
+        <BatchView batchId={id} initial={items} />
+      </div>
     </>
   );
 }
