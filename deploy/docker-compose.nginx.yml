@@ -1,0 +1,6 @@
+# Dùng khi VPS đã có Nginx chiếm cổng 80/443 (không chạy Caddy).
+# docker compose -f docker-compose.yml -f deploy/docker-compose.nginx.yml up -d --build web worker
+services:
+  web:
+    ports:
+      - "127.0.0.1:3100:3000"
