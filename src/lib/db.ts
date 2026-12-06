@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { config, ensureDir, paths } from "./config";
-import type { Project, ProjectStatus, VideoScript } from "./types";
+import type { CostReport, Project, ProjectStatus, QcReport, VideoScript } from "./types";
 
 let db: Database.Database | null = null;
 
@@ -49,16 +49,39 @@ export function getDb(): Database.Database {
     );
     CREATE INDEX IF NOT EXISTS idx_uploads_project ON tiktok_uploads(project_id, created_at);
   `);
+  migrate(db);
   return db;
 }
 
-type Row = Omit<Project, "images" | "script"> & { images: string; script: string | null };
+/** Thêm cột mới cho DB cũ (SQLite không có ADD COLUMN IF NOT EXISTS). */
+function migrate(d: Database.Database): void {
+  const cols = new Set((d.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((c) => c.name));
+  const add: [string, string][] = [
+    ["style", "TEXT NOT NULL DEFAULT ''"],
+    ["camera", "TEXT NOT NULL DEFAULT ''"],
+    ["batch_id", "TEXT"],
+    ["variant", "INTEGER NOT NULL DEFAULT 0"],
+    ["qc", "TEXT"],
+    ["cost", "TEXT"],
+  ];
+  for (const [name, def] of add) if (!cols.has(name)) d.exec(`ALTER TABLE projects ADD COLUMN ${name} ${def}`);
+  d.exec("CREATE INDEX IF NOT EXISTS idx_projects_batch ON projects(batch_id)");
+}
+
+type Row = Omit<Project, "images" | "script" | "qc" | "cost"> & {
+  images: string;
+  script: string | null;
+  qc: string | null;
+  cost: string | null;
+};
 
 function fromRow(r: Row): Project {
   return {
     ...r,
     images: JSON.parse(r.images) as string[],
     script: r.script ? (JSON.parse(r.script) as VideoScript) : null,
+    qc: r.qc ? (JSON.parse(r.qc) as QcReport) : null,
+    cost: r.cost ? (JSON.parse(r.cost) as CostReport) : null,
   };
 }
 
@@ -71,13 +94,17 @@ export function createProject(input: {
   images: string[];
   script?: VideoScript | null;
   id?: string;
+  style?: string;
+  camera?: string;
+  batch_id?: string | null;
+  variant?: number;
 }): Project {
   const id = input.id ?? crypto.randomUUID();
   const t = now();
   getDb()
     .prepare(
-      `INSERT INTO projects (id, created_at, updated_at, product_name, product_info, prompt, images, status, script)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
+      `INSERT INTO projects (id, created_at, updated_at, product_name, product_info, prompt, images, status, script, style, camera, batch_id, variant)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -88,6 +115,10 @@ export function createProject(input: {
       input.prompt,
       JSON.stringify(input.images),
       input.script ? JSON.stringify(input.script) : null,
+      input.style ?? "",
+      input.camera ?? "",
+      input.batch_id ?? null,
+      input.variant ?? 0,
     );
   return getProject(id)!;
 }
@@ -112,13 +143,15 @@ export function updateProject(
     error: string | null;
     script: VideoScript | null;
     output: string | null;
+    qc: QcReport | null;
+    cost: CostReport | null;
   }>,
 ): void {
   const sets: string[] = ["updated_at = @updated_at"];
   const params: Record<string, unknown> = { id, updated_at: now() };
   for (const [k, v] of Object.entries(patch)) {
     sets.push(`${k} = @${k}`);
-    params[k] = k === "script" && v ? JSON.stringify(v) : v;
+    params[k] = (k === "script" || k === "qc" || k === "cost") && v ? JSON.stringify(v) : v;
   }
   getDb().prepare(`UPDATE projects SET ${sets.join(", ")} WHERE id = @id`).run(params);
 }
@@ -178,4 +211,11 @@ export function listUploads(projectId: string): TikTokUpload[] {
   return getDb()
     .prepare("SELECT * FROM tiktok_uploads WHERE project_id = ? ORDER BY created_at DESC")
     .all(projectId) as TikTokUpload[];
+}
+
+export function listBatch(batchId: string): Project[] {
+  const rows = getDb()
+    .prepare("SELECT * FROM projects WHERE batch_id = ? ORDER BY variant")
+    .all(batchId) as Row[];
+  return rows.map(fromRow);
 }

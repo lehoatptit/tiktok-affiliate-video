@@ -70,15 +70,17 @@ export interface ScriptInput {
   imagePaths: string[];
 }
 
-export async function generateScript(input: ScriptInput): Promise<VideoScript> {
-  if (!config.anthropicKey) return mockScript(input);
+export interface ClaudeUsage {
+  input_tokens: number;
+  output_tokens: number;
+}
 
+export function claudeCostUsd(u: ClaudeUsage): number {
+  return (u.input_tokens * config.claudePriceIn + u.output_tokens * config.claudePriceOut) / 1_000_000;
+}
+
+async function callScriptModel(content: Anthropic.Beta.BetaContentBlockParam[], imageCount: number) {
   const client = new Anthropic({ apiKey: config.anthropicKey });
-  const images = input.imagePaths.slice(0, 6).map((p) => ({
-    type: "image" as const,
-    source: { type: "base64" as const, media_type: mediaType(p), data: fs.readFileSync(p).toString("base64") },
-  }));
-
   const response = await client.beta.messages.create({
     model: config.anthropicModel,
     max_tokens: 16000,
@@ -86,25 +88,8 @@ export async function generateScript(input: ScriptInput): Promise<VideoScript> {
     fallbacks: "default",
     output_config: { effort: "medium", format: { type: "json_schema", schema: JSON_SCHEMA } },
     system: SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: [
-          ...images,
-          {
-            type: "text",
-            text: `Sản phẩm: ${input.productName}
-Thông tin sản phẩm: ${input.productInfo || "(không có)"}
-Yêu cầu của người làm video: ${input.prompt || "(không có)"}
-Số ảnh sản phẩm: ${images.length} (image_index từ 0 đến ${Math.max(0, images.length - 1)})
-
-Viết kịch bản video TikTok dọc 9:16.`,
-          },
-        ],
-      },
-    ],
+    messages: [{ role: "user", content }],
   });
-
   if (response.stop_reason === "refusal") {
     throw new Error("Claude từ chối viết kịch bản cho sản phẩm này. Hãy kiểm tra lại thông tin sản phẩm.");
   }
@@ -112,8 +97,66 @@ Viết kịch bản video TikTok dọc 9:16.`,
     throw new Error("Kịch bản bị cắt ngang do vượt giới hạn độ dài.");
   }
   const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-  const script = ScriptSchema.parse(JSON.parse(text));
-  return normalizeScript(script, images.length);
+  const script = normalizeScript(ScriptSchema.parse(JSON.parse(text)), imageCount);
+  return {
+    script,
+    usage: { input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens },
+  };
+}
+
+function imageBlocks(imagePaths: string[]) {
+  return imagePaths.slice(0, 6).map((p) => ({
+    type: "image" as const,
+    source: { type: "base64" as const, media_type: mediaType(p), data: fs.readFileSync(p).toString("base64") },
+  }));
+}
+
+export async function generateScript(
+  input: ScriptInput & { variantHint?: string },
+): Promise<{ script: VideoScript; usage: ClaudeUsage }> {
+  if (!config.anthropicKey) return { script: mockScript(input), usage: { input_tokens: 0, output_tokens: 0 } };
+  const images = imageBlocks(input.imagePaths);
+  return callScriptModel(
+    [
+      ...images,
+      {
+        type: "text",
+        text: `Sản phẩm: ${input.productName}
+Thông tin sản phẩm: ${input.productInfo || "(không có)"}
+Yêu cầu của người làm video: ${input.prompt || "(không có)"}
+${input.variantHint ? `Phiên bản: ${input.variantHint}\n` : ""}Số ảnh sản phẩm: ${images.length} (image_index từ 0 đến ${Math.max(0, images.length - 1)})
+
+Viết kịch bản video TikTok dọc 9:16.`,
+      },
+    ],
+    images.length,
+  );
+}
+
+/** Sửa kịch bản theo câu lệnh của người dùng, giữ nguyên những cảnh không cần đổi. */
+export async function reviseScript(
+  input: ScriptInput & { current: VideoScript; instruction: string },
+): Promise<{ script: VideoScript; usage: ClaudeUsage }> {
+  if (!config.anthropicKey) throw new Error("Cần ANTHROPIC_API_KEY để sửa video bằng câu lệnh");
+  const images = imageBlocks(input.imagePaths);
+  return callScriptModel(
+    [
+      ...images,
+      {
+        type: "text",
+        text: `Sản phẩm: ${input.productName}
+Thông tin sản phẩm: ${input.productInfo || "(không có)"}
+
+Kịch bản hiện tại (JSON):
+${JSON.stringify(input.current, null, 1)}
+
+Yêu cầu sửa: ${input.instruction}
+
+Trả về toàn bộ kịch bản sau khi sửa. Cảnh nào không liên quan đến yêu cầu thì giữ NGUYÊN VĂN visual_prompt, voiceover và image_index để không phải tạo lại.`,
+      },
+    ],
+    images.length,
+  );
 }
 
 export function normalizeScript(script: VideoScript, imageCount: number): VideoScript {

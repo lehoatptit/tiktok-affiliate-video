@@ -2,6 +2,7 @@ import NewProjectForm, { type FormDefaults } from "@/components/NewProjectForm";
 import { listProjects } from "@/lib/db";
 import { getProduct } from "@/lib/products";
 import { STATUS_LABEL, statusClass } from "@/lib/status";
+import { QcBadge } from "@/components/QcPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +35,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               <li key={p.id}>
                 <div>
                   <a href={`/projects/${p.id}`}>{p.product_name}</a>
-                  <div className="muted">{new Date(p.created_at).toLocaleString("vi-VN")}</div>
+                  <div className="muted">
+                    {new Date(p.created_at).toLocaleString("vi-VN")}
+                    {p.batch_id && (
+                      <>
+                        {" · "}
+                        <a href={`/batches/${p.batch_id}`}>phiên bản {p.variant}</a>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <span className={`badge ${statusClass(p.status)}`}>{STATUS_LABEL[p.status]}</span>
+                <span>
+                  <QcBadge qc={p.qc} /> <span className={`badge ${statusClass(p.status)}`}>{STATUS_LABEL[p.status]}</span>
+                </span>
               </li>
             ))}
           </ul>

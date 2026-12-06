@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CAMERAS, STYLES } from "@/lib/presets";
 
 export interface FormDefaults {
   product_name?: string;
@@ -23,7 +24,7 @@ export default function NewProjectForm({ defaults = {} }: { defaults?: FormDefau
       const res = await fetch("/api/projects", { method: "POST", body: new FormData(e.currentTarget) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Lỗi ${res.status}`);
-      router.push(`/projects/${data.id}`);
+      router.push(data.batch_id ? `/batches/${data.batch_id}` : `/projects/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(false);
@@ -47,6 +48,35 @@ export default function NewProjectForm({ defaults = {} }: { defaults?: FormDefau
 
       <label htmlFor="prompt">Prompt / phong cách video</label>
       <textarea id="prompt" name="prompt" placeholder="VD: review vui vẻ cho dân văn phòng, nhấn mạnh giữ nóng lâu" defaultValue={defaults.prompt} />
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div>
+          <label htmlFor="style">Phong cách</label>
+          <select id="style" name="style" defaultValue="" style={{ width: "100%" }}>
+            {STYLES.map((p) => (
+              <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="camera">Chuyển động máy quay</label>
+          <select id="camera" name="camera" defaultValue="" style={{ width: "100%" }}>
+            {CAMERAS.map((p) => (
+              <option key={p.id} value={p.id}>{p.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <label htmlFor="variants">Số phiên bản</label>
+      <select id="variants" name="variants" defaultValue="1">
+        <option value="1">1 video</option>
+        <option value="2">2 phiên bản (thử A/B)</option>
+        <option value="3">3 phiên bản</option>
+        <option value="4">4 phiên bản</option>
+        <option value="5">5 phiên bản</option>
+      </select>
+      <p className="hint">Mỗi phiên bản có hook và góc tiếp cận khác nhau, dùng chung ảnh sản phẩm.</p>
 
       <label htmlFor="images">Ảnh sản phẩm * (1-9 ảnh, JPG/PNG/WebP)</label>
       <input
